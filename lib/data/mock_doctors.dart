@@ -1,6 +1,6 @@
 import '../models/doctor.dart';
 
-/// Rich mock dataset — mirrors what Firestore documents would look like.
+/// All doctors — password for every doctor is: Doctor@1234
 final List<Doctor> kMockDoctors = [
   const Doctor(
     id: 'd1',
@@ -14,6 +14,7 @@ final List<Doctor> kMockDoctors = [
     isVerified: true,
     isOnline: true,
     imageAsset: 'assets/images/doctor1.png',
+    email: 'ayesha.khan@healthcare.app',
     about:
         'Dr. Ayesha Khan is a board-certified cardiologist with over 11 years of experience treating '
         'complex heart conditions. She specialises in interventional cardiology, heart failure management, '
@@ -37,6 +38,7 @@ final List<Doctor> kMockDoctors = [
     isVerified: true,
     isOnline: false,
     imageAsset: 'assets/images/doctor2.png',
+    email: 'hamza.ali@healthcare.app',
     about:
         'Dr. Hamza Ali is a leading dermatologist known for his expertise in cosmetic dermatology, '
         'acne treatments, and skin cancer screening. He uses the latest laser and aesthetic technology '
@@ -60,6 +62,7 @@ final List<Doctor> kMockDoctors = [
     isVerified: true,
     isOnline: true,
     imageAsset: 'assets/images/doctor3.png',
+    email: 'maria.ahmed@healthcare.app',
     about:
         'Dr. Maria Ahmed is a highly acclaimed pediatrician with 13 years of experience. She is '
         'passionate about child health, growth monitoring, and vaccination programs. Her gentle approach '
@@ -82,6 +85,7 @@ final List<Doctor> kMockDoctors = [
     fee: 3000,
     isVerified: true,
     isOnline: false,
+    email: 'usman.raza@healthcare.app',
     about:
         'Dr. Usman Raza specialises in joint replacement surgery, sports injuries, and spinal disorders. '
         'He has performed over 500 successful joint replacement surgeries and is a fellow of the Pakistan '
@@ -104,6 +108,7 @@ final List<Doctor> kMockDoctors = [
     fee: 1200,
     isVerified: true,
     isOnline: true,
+    email: 'sana.iqbal@healthcare.app',
     about:
         'Dr. Sana Iqbal is a general physician dedicated to holistic patient care. She provides '
         'comprehensive primary care including chronic disease management, health check-ups, '
@@ -126,6 +131,7 @@ final List<Doctor> kMockDoctors = [
     fee: 3500,
     isVerified: true,
     isOnline: false,
+    email: 'bilal.mirza@healthcare.app',
     about:
         'Dr. Bilal Mirza is an experienced neurologist treating conditions such as migraine, epilepsy, '
         'stroke, and Parkinson\'s disease. He holds a fellowship from the Royal College of Physicians '
@@ -148,6 +154,7 @@ final List<Doctor> kMockDoctors = [
     fee: 2800,
     isVerified: true,
     isOnline: true,
+    email: 'farah.noor@healthcare.app',
     about:
         'Dr. Farah Noor is a renowned gynecologist and obstetrician with 16 years of experience. '
         'She specialises in high-risk pregnancies, PCOS management, and minimally invasive '
@@ -170,6 +177,7 @@ final List<Doctor> kMockDoctors = [
     fee: 3200,
     isVerified: true,
     isOnline: true,
+    email: 'tariq.hassan@healthcare.app',
     about:
         'Dr. Tariq Hassan is a certified psychiatrist with expertise in anxiety, depression, PTSD, '
         'ADHD, and mood disorders. He combines evidence-based pharmacotherapy with CBT to deliver '
@@ -192,6 +200,7 @@ final List<Doctor> kMockDoctors = [
     fee: 1500,
     isVerified: true,
     isOnline: true,
+    email: 'asma.riaz@healthcare.app',
     about:
         'Dr. Asma Riaz is a clinical nutritionist who creates personalised diet plans for weight '
         'management, diabetes, cardiovascular conditions, and sports performance. She believes '
@@ -214,6 +223,7 @@ final List<Doctor> kMockDoctors = [
     fee: 2200,
     isVerified: true,
     isOnline: false,
+    email: 'zubair.sheikh@healthcare.app',
     about:
         'Dr. Zubair Sheikh is a senior ENT specialist treating ear, nose, and throat disorders '
         'including hearing loss, sinusitis, tonsillitis, and voice disorders. He performs '
@@ -241,3 +251,6 @@ final List<String> kSpecialties = [
   'Nutritionist',
   'ENT Specialist',
 ];
+
+/// Default password for all doctors (used by doctor login portal).
+const kDoctorDefaultPassword = 'Doctor@1234';

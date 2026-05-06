@@ -12,6 +12,8 @@ class Appointment {
   final ConsultationType consultationType;
   final String? notes;
   final String? afterVisitSummary;
+  final String patientEmail; // links to patient account
+  final String patientName;
 
   const Appointment({
     required this.id,
@@ -21,12 +23,15 @@ class Appointment {
     this.consultationType = ConsultationType.inPerson,
     this.notes,
     this.afterVisitSummary,
+    this.patientEmail = '',
+    this.patientName = 'Patient',
   });
 
   Appointment copyWith({
     AppointmentStatus? status,
     String? afterVisitSummary,
     String? notes,
+    bool clearSummary = false,
   }) =>
       Appointment(
         id: id,
@@ -35,7 +40,10 @@ class Appointment {
         status: status ?? this.status,
         consultationType: consultationType,
         notes: notes ?? this.notes,
-        afterVisitSummary: afterVisitSummary ?? this.afterVisitSummary,
+        afterVisitSummary:
+            clearSummary ? null : (afterVisitSummary ?? this.afterVisitSummary),
+        patientEmail: patientEmail,
+        patientName: patientName,
       );
 
   String get statusLabel {
@@ -59,4 +67,32 @@ class Appointment {
         return 'Chat';
     }
   }
+
+  // ── JSON ─────────────────────────────────────────────────────────────────
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'doctor': doctor.toJson(),
+        'dateTime': dateTime.toIso8601String(),
+        'status': status.name,
+        'consultationType': consultationType.name,
+        'notes': notes,
+        'afterVisitSummary': afterVisitSummary,
+        'patientEmail': patientEmail,
+        'patientName': patientName,
+      };
+
+  factory Appointment.fromJson(Map<String, dynamic> json) => Appointment(
+        id: json['id'] as String,
+        doctor: Doctor.fromJson(json['doctor'] as Map<String, dynamic>),
+        dateTime: DateTime.parse(json['dateTime'] as String),
+        status: AppointmentStatus.values
+            .byName(json['status'] as String? ?? 'upcoming'),
+        consultationType: ConsultationType.values
+            .byName(json['consultationType'] as String? ?? 'inPerson'),
+        notes: json['notes'] as String?,
+        afterVisitSummary: json['afterVisitSummary'] as String?,
+        patientEmail: json['patientEmail'] as String? ?? '',
+        patientName: json['patientName'] as String? ?? 'Patient',
+      );
 }

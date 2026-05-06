@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'sign_in_screen.dart';
+import 'admin/admin_login_screen.dart';
+import 'doctor/doctor_login_screen.dart';
 
 PageRouteBuilder<T> _slideRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
@@ -138,8 +140,95 @@ class AuthScreen extends StatelessWidget {
                   ),
                 ),
               ),
+
+              const SizedBox(height: 36),
+
+              /// Admin Portal divider
+              Row(
+                children: [
+                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'Staff Access',
+                      style: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                ],
+              ),
+
+              const SizedBox(height: 16),
+
+              /// Staff portals row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _StaffButton(
+                    icon: Icons.medical_services_outlined,
+                    label: 'Doctor Portal',
+                    color: const Color(0xFF00695C),
+                    onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const DoctorLoginScreen())),
+                  ),
+                  const SizedBox(width: 12),
+                  _StaffButton(
+                    icon: Icons.admin_panel_settings_outlined,
+                    label: 'Admin Portal',
+                    color: const Color(0xFF1A237E),
+                    onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const AdminLoginScreen())),
+                  ),
+                ],
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Staff portal button ───────────────────────────────────────────────────────
+
+class _StaffButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _StaffButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withAlpha(14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withAlpha(50)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 17),
+            const SizedBox(width: 7),
+            Text(label,
+                style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13)),
+          ],
         ),
       ),
     );

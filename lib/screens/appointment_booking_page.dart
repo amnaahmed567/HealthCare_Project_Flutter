@@ -6,6 +6,7 @@ import '../models/doctor.dart';
 import '../models/appointment.dart';
 import '../providers/appointment_provider.dart';
 import '../providers/notification_provider.dart';
+import '../providers/auth_provider.dart';
 import '../models/app_notification.dart';
 
 class AppointmentBookingPage extends ConsumerStatefulWidget {
@@ -347,12 +348,15 @@ class _AppointmentBookingPageState
       timeParts.$2,
     );
 
+    final user = ref.read(authProvider).user;
     final appointment = Appointment(
       id: 'apt_${DateTime.now().millisecondsSinceEpoch}',
       doctor: doctor,
       dateTime: appointmentDt,
       status: AppointmentStatus.upcoming,
       consultationType: _consultationType,
+      patientEmail: user?.email ?? '',
+      patientName: user?.name ?? 'Patient',
     );
 
     ref.read(appointmentProvider.notifier).book(appointment);

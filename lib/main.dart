@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/appointment_provider.dart';
+import 'providers/report_provider.dart';
+import 'doctor/doctor_auth_provider.dart';
 import 'onboarding_screen.dart';
 import 'auth_screen.dart';
 import 'screens/home_screen.dart';
@@ -89,8 +92,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       final prefs = await SharedPreferences.getInstance();
       final onboardingSeen = prefs.getBool('onboarding_seen') ?? false;
 
-      // Initialise auth state (loads persisted session)
+      // Initialise all providers from SharedPreferences
       await ref.read(authProvider.notifier).init();
+      await ref.read(appointmentProvider.notifier).init();
+      await ref.read(reportProvider.notifier).loadAll();
+      await ref.read(doctorAuthProvider.notifier).init();
       final isLoggedIn = ref.read(authProvider).isLoggedIn;
 
       if (!mounted) return;

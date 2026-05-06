@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/notification_provider.dart';
 import '../models/app_notification.dart';
+import 'appointment_history_page.dart';
+import 'reports_screen.dart';
 
 class NotificationScreen extends ConsumerStatefulWidget {
   const NotificationScreen({super.key});
@@ -91,6 +93,27 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen>
                 item: item,
                 onTap: () {
                   ref.read(notificationProvider.notifier).markRead(item.id);
+                  // Deep-link navigation
+                  if (item.routePath != null) {
+                    switch (item.routePath) {
+                      case '/appointments':
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AppointmentHistoryPage(),
+                          ),
+                        );
+                        break;
+                      case '/reports':
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ReportsScreen(),
+                          ),
+                        );
+                        break;
+                    }
+                  }
                 },
               ),
             ),

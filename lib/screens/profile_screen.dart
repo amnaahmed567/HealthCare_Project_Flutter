@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/auth_provider.dart';
-import '../providers/theme_provider.dart';
+// theme_provider import removed — dark mode option removed per design
 import '../auth_screen.dart';
 import 'appointment_history_page.dart';
 import 'edit_profile_page.dart';
@@ -61,10 +63,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             );
                           },
                         ),
-                        const CircleAvatar(
-                          radius: 50,
-                          child: Icon(Icons.person, size: 40),
-                        ),
+                        Builder(builder: (context) {
+                          final photoPath = ref.watch(authProvider.select((s) => s.user?.photoPath));
+                          ImageProvider? imageProvider;
+                          if (photoPath != null && File(photoPath).existsSync()) {
+                            imageProvider = FileImage(File(photoPath));
+                          } else {
+                            imageProvider = const AssetImage('assets/images/avatar.jpeg');
+                          }
+                          return CircleAvatar(
+                            radius: 50,
+                            backgroundImage: imageProvider,
+                          );
+                        }),
                       ],
                     ),
                   ),
@@ -83,13 +94,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                 const SizedBox(height: 10),
 
-                // 👤 Name
+                // 👤 Name + Email
                 Text(
                   ref.watch(authProvider.select(
                       (s) => s.user?.name ?? 'User')),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  ref.watch(authProvider.select(
+                      (s) => s.user?.email ?? '')),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade500,
                   ),
                 ),
 
@@ -144,7 +164,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     children: [
                       _menuItem(Icons.favorite_border, 'My Saved', onTap: () {
                         Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const TopDoctorsPage()));
+                          builder: (_) => const TopDoctorsPage(savedOnly: true)));
                       }),
                       _menuItem(Icons.calendar_today, 'Appointment', onTap: () {
                         Navigator.push(context, MaterialPageRoute(
@@ -154,14 +174,48 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Navigator.push(context, MaterialPageRoute(
                           builder: (_) => const EditProfilePage()));
                       }),
-                      _menuItem(Icons.dark_mode_outlined, 'Dark Mode', onTap: () {
-                        ref.read(themeModeProvider.notifier).toggle();
-                      }, trailing: Switch(
-                        value: ref.watch(themeModeProvider) == ThemeMode.dark,
-                        onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
-                        activeThumbColor: primaryBlue,
-                      )),
-                      _menuItem(Icons.chat_bubble_outline, 'FAQs'),
+                      _menuItem(Icons.chat_bubble_outline, 'FAQs', onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20)),
+                            title: const Text('FAQs'),
+                            content: const Text(
+                              'Q: How do I book an appointment?\nA: Tap a doctor card and press "Book Appointment".\n\nQ: Can I cancel an appointment?\nA: Yes, go to Profile → Appointment and tap Cancel on any upcoming appointment.\n\nQ: How do I update my health data?\nA: Go to Profile → Edit Profile to update weight, heart rate, and more.',
+                              style: TextStyle(height: 1.6),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Got it'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      _menuItem(Icons.support_agent_outlined, 'Contact Support',
+                          onTap: () async {
+                        final uri = Uri(
+                          scheme: 'mailto',
+                          path: 'support@healthcare.app',
+                          queryParameters: {
+                            'subject': 'Healthcare App Support',
+                          },
+                        );
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri);
+                        } else {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                  'Email: support@healthcare.app\nPhone: 042-38900939'),
+                              duration: Duration(seconds: 4),
+                            ),
+                          );
+                        }
+                      }),
                       _menuItem(Icons.logout, 'Logout', onTap: () {
                         final nav = Navigator.of(context);
                         ref.read(authProvider.notifier).signOut().then((_) {

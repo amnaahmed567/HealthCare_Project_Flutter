@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/auth_provider.dart';
+import '../providers/article_provider.dart';
 import 'profile_screen.dart';
 import 'medical_page.dart';
 import 'top_doctors_page.dart';
@@ -154,11 +156,22 @@ class _HomePageState extends ConsumerState<HomePage>
                       },
                       child: Hero(
                         tag: 'user_avatar_hero',
-                        child: const CircleAvatar(
-                          radius: 25,
-                          backgroundImage:
-                              AssetImage('assets/images/avatar.jpeg'),
-                        ),
+                        child: Builder(builder: (ctx) {
+                          final photoPath = ref.watch(authProvider
+                              .select((s) => s.user?.photoPath));
+                          ImageProvider provider;
+                          if (photoPath != null &&
+                              File(photoPath).existsSync()) {
+                            provider = FileImage(File(photoPath));
+                          } else {
+                            provider = const AssetImage(
+                                'assets/images/avatar.jpeg');
+                          }
+                          return CircleAvatar(
+                            radius: 25,
+                            backgroundImage: provider,
+                          );
+                        }),
                       ),
                     ),
                     const SizedBox(width: 15),
@@ -444,51 +457,277 @@ class _HomePageState extends ConsumerState<HomePage>
           ],
         ),
         const SizedBox(height: 15),
-        _articleCard(),
-        const SizedBox(height: 12),
-        _articleCard(),
-        const SizedBox(height: 12),
-        _articleCard(),
-        const SizedBox(height: 12),
-        _articleCard(),
-        const SizedBox(height: 12),
-        _articleCard(),
-        const SizedBox(height: 12),
-        _articleCard(),
+        ...kArticles.map((article) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _ArticleCard(article: article),
+            )),
       ],
     );
   }
+}
 
-  Widget _articleCard() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: Colors.grey.shade300,
-          width: 1,
+// ── Article Card ─────────────────────────────────────────────────────────────
+
+class _ArticleCard extends ConsumerWidget {
+  final Article article;
+  const _ArticleCard({required this.article});
+
+  static const Color _blue = Color(0xFF3D7BF7);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isBookmarked = ref.watch(
+        articleBookmarkProvider.select((s) => s.contains(article.id)));
+
+    return GestureDetector(
+      onTap: () => _showArticleModal(context, ref, isBookmarked),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.grey.shade300, width: 1),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                article.imageAsset,
+                height: 60,
+                width: 60,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(article.title,
+                      style:
+                          const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${article.category}  •  ${article.readTime}',
+                    style: TextStyle(
+                        color: Colors.grey.shade500, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            GestureDetector(
+              onTap: () {
+                ref
+                    .read(articleBookmarkProvider.notifier)
+                    .toggle(article.id);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(isBookmarked
+                      ? 'Removed from saved'
+                      : 'Article saved!'),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                ));
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: Icon(
+                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  key: ValueKey(isBookmarked),
+                  color: isBookmarked ? _blue : Colors.black54,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      child: Row(
+    );
+  }
+
+  void _showArticleModal(
+      BuildContext context, WidgetRef ref, bool isBookmarked) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ArticleDetailSheet(
+          article: article, isBookmarked: isBookmarked, ref: ref),
+    );
+  }
+}
+
+// ── Article Detail Bottom Sheet ───────────────────────────────────────────────
+
+class _ArticleDetailSheet extends StatelessWidget {
+  final Article article;
+  final bool isBookmarked;
+  final WidgetRef ref;
+  const _ArticleDetailSheet(
+      {required this.article,
+      required this.isBookmarked,
+      required this.ref});
+
+  static const Color _blue = Color(0xFF3D7BF7);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.88,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              'assets/images/healthArticle.png',
-              height: 60,
-              width: 60,
-              fit: BoxFit.cover,
+          // ── Handle + close ───────────────────────────────────
+          Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: const Icon(Icons.close_rounded,
+                      color: Colors.black54),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 15),
-          const Expanded(
-            child: Text(
-              "The Impact of COVID-19 on Healthcare Systems",
-              style: TextStyle(fontWeight: FontWeight.w500),
+
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Category + read time
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _blue.withAlpha(20),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(article.category,
+                            style: const TextStyle(
+                                color: _blue,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(article.readTime,
+                          style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 11)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Title
+                  Text(article.title,
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+
+                  // Author
+                  Row(
+                    children: [
+                      const Icon(Icons.person_outline,
+                          size: 14, color: Colors.black45),
+                      const SizedBox(width: 4),
+                      Text(article.author,
+                          style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Hero image
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      article.imageAsset,
+                      height: 160,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Summary
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _blue.withAlpha(12),
+                      borderRadius: BorderRadius.circular(12),
+                      border:
+                          Border.all(color: _blue.withAlpha(40)),
+                    ),
+                    child: Text(article.summary,
+                        style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
+                            fontStyle: FontStyle.italic)),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Full content
+                  Text(
+                    article.content,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.75,
+                        color: Colors.black87),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Bookmark button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      icon: Icon(
+                        isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        size: 18,
+                      ),
+                      label: Text(isBookmarked
+                          ? 'Saved'
+                          : 'Save Article'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _blue,
+                        side: const BorderSide(color: _blue),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(articleBookmarkProvider.notifier)
+                            .toggle(article.id);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const Icon(Icons.bookmark_border),
         ],
       ),
     );

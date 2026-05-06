@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart';
 import '../providers/doctor_provider.dart';
-import '../data/mock_doctors.dart';
+import '../providers/auth_provider.dart';
 import '../models/doctor.dart';
 import 'doctor_detail_page.dart';
 
 class TopDoctorsPage extends ConsumerStatefulWidget {
   final String? initialSpecialty;
-  const TopDoctorsPage({super.key, this.initialSpecialty});
+  final bool savedOnly; // when true: show only bookmarked doctors
+  const TopDoctorsPage({super.key, this.initialSpecialty, this.savedOnly = false});
 
   @override
   ConsumerState<TopDoctorsPage> createState() => _TopDoctorsPageState();
@@ -70,6 +71,13 @@ class _TopDoctorsPageState extends ConsumerState<TopDoctorsPage>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(doctorProvider);
+    final savedIds = widget.savedOnly
+        ? ref.watch(authProvider.select((s) => s.user?.savedDoctorIds ?? const <String>{}))
+        : null;
+
+    final displayDoctors = savedIds != null
+        ? state.filteredDoctors.where((d) => savedIds.contains(d.id)).toList()
+        : state.filteredDoctors;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
@@ -77,9 +85,9 @@ class _TopDoctorsPageState extends ConsumerState<TopDoctorsPage>
         backgroundColor: Colors.white,
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: const Text(
-          'Top Doctors',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          widget.savedOnly ? 'Saved Doctors' : 'Top Doctors',
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: FadeTransition(
@@ -88,24 +96,24 @@ class _TopDoctorsPageState extends ConsumerState<TopDoctorsPage>
           position: _pageSlide,
           child: Column(
             children: [
-              _buildSearchBar(state),
-              _buildSpecialtyChips(state),
+              if (!widget.savedOnly) _buildSearchBar(state),
+              if (!widget.savedOnly) _buildSpecialtyChips(state),
               Expanded(
                 child: state.isLoading
                     ? _buildShimmer()
                     : RefreshIndicator(
                         onRefresh: _refresh,
-                        child: state.filteredDoctors.isEmpty
-                            ? _buildEmpty()
+                        child: displayDoctors.isEmpty
+                            ? _buildEmpty(savedOnly: widget.savedOnly)
                             : ListView.builder(
                                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                                itemCount: state.filteredDoctors.length,
+                                itemCount: displayDoctors.length,
                                 itemBuilder: (ctx, i) {
-                                  final doctor = state.filteredDoctors[i];
+                                  final doctor = displayDoctors[i];
                                   return _AnimatedDoctorTile(
                                     controller: _controller,
                                     index: i,
-                                    itemCount: state.filteredDoctors.length,
+                                    itemCount: displayDoctors.length,
                                     child: Padding(
                                       padding: const EdgeInsets.only(bottom: 14),
                                       child: _doctorCard(doctor),
@@ -154,14 +162,15 @@ class _TopDoctorsPageState extends ConsumerState<TopDoctorsPage>
   }
 
   Widget _buildSpecialtyChips(DoctorState state) {
+    final specialties = ref.watch(specialtiesProvider);
     return SizedBox(
       height: 52,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        itemCount: kSpecialties.length,
+        itemCount: specialties.length,
         itemBuilder: (ctx, i) {
-          final spec = kSpecialties[i];
+          final spec = specialties[i];
           final selected = state.selectedSpecialty == spec;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -213,18 +222,29 @@ class _TopDoctorsPageState extends ConsumerState<TopDoctorsPage>
     );
   }
 
-  Widget _buildEmpty() {
+  Widget _buildEmpty({bool savedOnly = false}) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off_outlined,
-              size: 64, color: Colors.grey.shade300),
+          Icon(
+            savedOnly ? Icons.bookmark_border : Icons.search_off_outlined,
+            size: 64,
+            color: Colors.grey.shade300,
+          ),
           const SizedBox(height: 16),
           Text(
-            'No doctors found',
+            savedOnly ? 'No saved doctors yet' : 'No doctors found',
             style: TextStyle(color: Colors.grey.shade500, fontSize: 15),
           ),
+          if (savedOnly) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Tap the bookmark icon on any doctor\nto save them here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+            ),
+          ],
         ],
       ),
     );
