@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
+import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/appointment_provider.dart';
@@ -13,6 +16,28 @@ import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase. If it fails, we keep running so the UI can show a
+  // helpful error (and we log the root cause for debugging).
+  try {
+    if (kIsWeb) {
+      final opts = DefaultFirebaseOptions.currentPlatform;
+      if (opts.apiKey.isEmpty || opts.appId.isEmpty || opts.projectId.isEmpty) {
+        throw StateError(
+          'Firebase Web is not configured. Add a Web app in Firebase Console, '
+          'then set the FIREBASE_WEB_* values (see lib/firebase_options.dart).',
+        );
+      }
+      await Firebase.initializeApp(
+        options: opts,
+      );
+    } else {
+      await Firebase.initializeApp();
+    }
+  } catch (e) {
+    debugPrint('Firebase.initializeApp() failed: $e');
+  }
+
   runApp(const ProviderScope(child: MyApp()));
 }
 

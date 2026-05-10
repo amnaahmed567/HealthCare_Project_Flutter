@@ -97,8 +97,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
 
             /// Top Skip Button
             Padding(
@@ -122,21 +128,20 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             ),
 
-            const Spacer(),
+                      const Spacer(),
 
-            /// Doctor Image
-            SizedBox(
-              height: 400,
-              child: Center(
-                child: FadeTransition(
-                  opacity: _fade,
-                  child: Image.asset(
-                    images[currentIndex],
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-            ),
+                      /// Doctor Image
+                      Flexible(
+                        child: Center(
+                          child: FadeTransition(
+                            opacity: _fade,
+                            child: Image.asset(
+                              images[currentIndex],
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
 
 
             /// Caption
@@ -156,14 +161,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             ),
 
-            const Spacer(),
+                      const Spacer(),
 
-            /// Bottom Section
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 50),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+                      /// Bottom Section
+                      Padding(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 30, vertical: 30),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
 
                   /// Slider Indicators
                   Row(
@@ -199,10 +205,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                     ),
                   ),
-                ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

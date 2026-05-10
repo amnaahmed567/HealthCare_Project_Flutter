@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_profile.dart';
+import '../firebase_options.dart';
 
 // ── Auth State ────────────────────────────────────────────────────────────────
 
@@ -38,20 +42,63 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier() : super(const AuthState());
 
+  bool get _firebaseReady => Firebase.apps.isNotEmpty;
+
+  Future<FirebaseAuth?> _ensureAuth() async {
+    if (_firebaseReady) return FirebaseAuth.instance;
+
+    try {
+      if (kIsWeb) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      } else {
+        await Firebase.initializeApp();
+      }
+    } catch (e) {
+      return null;
+    }
+
+    return _firebaseReady ? FirebaseAuth.instance : null;
+  }
+
+  String _firebaseNotConfiguredMessage({Object? initError}) {
+    final platformHint = kIsWeb
+        ? 'You are running on Web. Configure Firebase Web or run on Android.'
+        : 'Make sure you are running on an Android build (not Windows/macOS/Linux) and that android/app/google-services.json matches your applicationId.';
+
+    final errorSuffix = initError == null ? '' : '\n\nInit error: $initError';
+
+    return 'Firebase is not configured for this build.\n\n'
+        'Required:\n'
+        '- Add android/app/google-services.json\n'
+        '- Firebase Console → Authentication → enable Email/Password\n\n'
+        '$platformHint'
+        '$errorSuffix';
+  }
+
   /// Load persisted session on app start.
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString('user_email');
-    final savedName = prefs.getString('user_name') ?? 'User';
-    final loggedIn = prefs.getBool('user_logged_in') ?? false;
 
-    if (loggedIn && savedEmail != null) {
+    // Prefer Firebase session when configured.
+    final firebaseUser = (_firebaseReady ? FirebaseAuth.instance : null)?.currentUser;
+    if (firebaseUser != null) {
+      final savedName = prefs.getString('user_name') ??
+          (firebaseUser.displayName?.trim().isNotEmpty == true
+              ? firebaseUser.displayName!.trim()
+              : 'User');
+
+      await prefs.setBool('user_logged_in', true);
+      await prefs.setString('user_email', firebaseUser.email ?? '');
+      await prefs.setString('user_name', savedName);
+
       state = state.copyWith(
         isLoggedIn: true,
         user: UserProfile(
-          id: 'local_user',
+          id: firebaseUser.uid,
           name: savedName,
-          email: savedEmail,
+          email: firebaseUser.email ?? '',
           bloodGroup: prefs.getString('blood_group') ?? 'A+',
           weightKg: prefs.getDouble('weight_kg') ?? 70.0,
           heartRateBpm: prefs.getInt('heart_rate') ?? 72,
@@ -61,77 +108,166 @@ class AuthNotifier extends StateNotifier<AuthState> {
           photoPath: prefs.getString('photo_path'),
         ),
       );
+      return;
     }
   }
 
-  /// Mock sign-in — accepts any valid email + min-6-char password.
-  /// When Firebase is connected: replace body with
-  ///   FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: password)
   Future<void> signIn(String email, String password) async {
     state = state.copyWith(isLoading: true, clearError: true);
-    await Future.delayed(const Duration(milliseconds: 800)); // simulate network
 
-    if (!email.contains('@') || password.length < 6) {
+    FirebaseAuth? auth;
+    Object? initError;
+    try {
+      auth = await _ensureAuth();
+      if (auth == null) {
+        state = state.copyWith(
+          isLoading: false,
+          error: _firebaseNotConfiguredMessage(),
+        );
+        return;
+      }
+    } catch (e) {
+      initError = e;
       state = state.copyWith(
         isLoading: false,
-        error: 'Invalid credentials.',
+        error: _firebaseNotConfiguredMessage(initError: initError),
       );
       return;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString('user_name') ?? email.split('@').first;
+    try {
+      final credential = await auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        state = state.copyWith(isLoading: false, error: 'Sign in failed.');
+        return;
+      }
 
-    await prefs.setBool('user_logged_in', true);
-    await prefs.setString('user_email', email);
-    await prefs.setString('user_name', name);
+      final prefs = await SharedPreferences.getInstance();
+      final name = prefs.getString('user_name') ??
+          (user.displayName?.trim().isNotEmpty == true
+              ? user.displayName!.trim()
+              : email.trim().split('@').first);
 
-    state = state.copyWith(
-      isLoggedIn: true,
-      isLoading: false,
-      user: UserProfile(
-        id: 'local_user',
-        name: name,
-        email: email,
-      ),
-    );
+      await prefs.setBool('user_logged_in', true);
+      await prefs.setString('user_email', user.email ?? email.trim());
+      await prefs.setString('user_name', name);
+
+      state = state.copyWith(
+        isLoggedIn: true,
+        isLoading: false,
+        user: UserProfile(id: user.uid, name: name, email: user.email ?? email.trim()),
+      );
+    } on FirebaseAuthException catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _mapFirebaseAuthError(e),
+      );
+    } catch (_) {
+      state = state.copyWith(isLoading: false, error: 'Sign in failed.');
+    }
   }
 
-  /// Mock sign-up — creates a local account.
-  /// When Firebase is connected: replace body with
-  ///   FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: password)
-  ///   then write user doc to Firestore.
   Future<void> signUp(String name, String email, String password) async {
     state = state.copyWith(isLoading: true, clearError: true);
-    await Future.delayed(const Duration(milliseconds: 800));
 
-    if (name.isEmpty || !email.contains('@') || password.length < 6) {
+    FirebaseAuth? auth;
+    Object? initError;
+    try {
+      auth = await _ensureAuth();
+      if (auth == null) {
+        state = state.copyWith(
+          isLoading: false,
+          error: _firebaseNotConfiguredMessage(),
+        );
+        return;
+      }
+    } catch (e) {
+      initError = e;
       state = state.copyWith(
         isLoading: false,
-        error: 'Please fill all fields correctly.',
+        error: _firebaseNotConfiguredMessage(initError: initError),
       );
       return;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('user_logged_in', true);
-    await prefs.setString('user_email', email);
-    await prefs.setString('user_name', name);
+    try {
+      final credential = await auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        state = state.copyWith(isLoading: false, error: 'Sign up failed.');
+        return;
+      }
 
-    state = state.copyWith(
-      isLoggedIn: true,
-      isLoading: false,
-      user: UserProfile(id: 'local_user', name: name, email: email),
-    );
+      final trimmedName = name.trim();
+      if (trimmedName.isNotEmpty) {
+        await user.updateDisplayName(trimmedName);
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('user_logged_in', true);
+      await prefs.setString('user_email', user.email ?? email.trim());
+      await prefs.setString('user_name', trimmedName.isEmpty ? 'User' : trimmedName);
+
+      state = state.copyWith(
+        isLoggedIn: true,
+        isLoading: false,
+        user: UserProfile(
+          id: user.uid,
+          name: trimmedName.isEmpty ? 'User' : trimmedName,
+          email: user.email ?? email.trim(),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _mapFirebaseAuthError(e),
+      );
+    } catch (_) {
+      state = state.copyWith(isLoading: false, error: 'Sign up failed.');
+    }
   }
 
   /// Sign out — clears session.
-  /// When Firebase is connected: also call FirebaseAuth.instance.signOut()
   Future<void> signOut() async {
+    try {
+      if (_firebaseReady) {
+        await FirebaseAuth.instance.signOut();
+      }
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('user_logged_in', false);
     await prefs.remove('user_email');
     state = const AuthState();
+  }
+
+  String _mapFirebaseAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'Invalid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Invalid email or password.';
+      case 'email-already-in-use':
+        return 'This email is already in use.';
+      case 'weak-password':
+        return 'Password is too weak (min 6 characters).';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is not enabled in Firebase.';
+      case 'too-many-requests':
+        return 'Too many attempts. Try again later.';
+      default:
+        return e.message ?? 'Authentication error.';
+    }
   }
 
   /// Update profile fields in memory + SharedPreferences.
